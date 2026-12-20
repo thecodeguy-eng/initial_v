@@ -26,7 +26,6 @@ urlpatterns = [
     path('portfolio/', views.portfolio, name='portfolio'),
     
     # Trading
-    path('trading/', views.trading, name='trading'),
     
     
     # Copy Trading
