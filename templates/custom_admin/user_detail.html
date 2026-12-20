@@ -36,10 +36,6 @@
                     <span class="px-3 py-1 bg-red-500/20 text-red-400 text-sm rounded-full">Inactive</span>
                     {% endif %}
                     
-                    {% if user_obj.withdrawal_approved %}
-                    <span class="px-3 py-1 bg-blue-500/20 text-blue-400 text-sm rounded-full">Withdrawal Approved</span>
-                    {% endif %}
-                    
                     {% if user_obj.is_staff %}
                     <span class="px-3 py-1 bg-purple-500/20 text-purple-400 text-sm rounded-full">Staff</span>
                     {% endif %}
@@ -54,9 +50,6 @@
             {% csrf_token %}
             <button type="submit" name="action" value="toggle_active" class="w-full bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white">
                 <i class="fas fa-power-off mr-2"></i> {% if user_obj.is_active %}Deactivate{% else %}Activate{% endif %} Account
-            </button>
-            <button type="submit" name="action" value="toggle_withdrawal" class="w-full bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg text-white">
-                <i class="fas fa-check-circle mr-2"></i> {% if user_obj.withdrawal_approved %}Disapprove{% else %}Approve{% endif %} Withdrawal
             </button>
             {% if user_obj.id != request.user.id %}
             <button type="submit" name="action" value="toggle_staff" class="w-full bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-white"

@@ -24,7 +24,7 @@ from .security import rate_limited
 logger = logging.getLogger(__name__)
 
 from .models import (
-    User, WalletAddress, TradingBotPlan, UserBotSubscription,
+    User, WalletAddress, UserBotSubscription,
     CopyTrader, CopyTraderPlan, CopyTradingSubscription, Transaction, Portfolio,
     Trade, TradeHistory, PlatformSettings, SupportChat, SupportMessage,
     UserActivity, AdminUser, SystemLog,
@@ -146,7 +146,6 @@ def admin_dashboard(request):
     
     # Trading statistics
     total_trades = Trade.objects.count()
-    active_bots = UserBotSubscription.objects.filter(is_active=True).count()
     active_copy_trades = CopyTradingSubscription.objects.filter(is_active=True).count()
     
     # Support statistics
@@ -196,7 +195,6 @@ def admin_dashboard(request):
         'pending_deposits': pending_deposits,
         'pending_withdrawals': pending_withdrawals,
         'total_trades': total_trades,
-        'active_bots': active_bots,
         'active_copy_trades': active_copy_trades,
         'open_chats': open_chats,
         'unread_messages': unread_messages,
@@ -229,8 +227,6 @@ def admin_users_list(request):
         users = users.filter(is_active=True)
     elif status == 'inactive':
         users = users.filter(is_active=False)
-    elif status == 'withdrawal_approved':
-        users = users.filter(withdrawal_approved=True)
     
     context = {
         'users': users,
@@ -727,108 +723,6 @@ def admin_trader_plan_toggle(request, trader_id, plan_id):
         messages.success(request, f'Plan "{plan.display_name}" {status}.')
     return redirect('admin_trader_plans_list', trader_id=trader_id)
 
-
-@user_passes_test(is_admin)
-def admin_bot_plans_list(request):
-    """Manage trading bot plans"""
-    plans = TradingBotPlan.objects.all().order_by('price')
-
-    context = {'plans': plans}
-    return render(request, 'custom_admin/bot_plans_list.html', context)
-
-
-def _save_bot_plan(request, plan):
-    """Parse POST data and create/update a TradingBotPlan.
-
-    Returns an error message string if the save was rejected (e.g. duplicate
-    plan_type), or None on success.
-    """
-    data = request.POST
-    raw_features = data.get('features_text', '')
-    features = [line.strip() for line in raw_features.splitlines() if line.strip()]
-
-    plan_type = data.get('plan_type', 'BASIC')
-    dupe = TradingBotPlan.objects.filter(plan_type=plan_type)
-    if plan is not None:
-        dupe = dupe.exclude(id=plan.id)
-    if dupe.exists():
-        return f'A "{plan_type}" plan already exists. Edit that one instead, or choose a different type.'
-
-    fields = dict(
-        plan_type=plan_type,
-        price=Decimal(data.get('price', '0')),
-        daily_profit_percentage=Decimal(data.get('daily_profit_percentage', '0')),
-        features=features,
-        is_active=bool(data.get('is_active')),
-    )
-
-    if plan is None:
-        TradingBotPlan.objects.create(**fields)
-    else:
-        for attr, val in fields.items():
-            setattr(plan, attr, val)
-        plan.save()
-    return None
-
-
-@user_passes_test(is_admin)
-def admin_bot_plan_create(request):
-    """Create a new trading bot plan."""
-    if request.method == 'POST':
-        error = _save_bot_plan(request, plan=None)
-        if error:
-            messages.error(request, error)
-            context = {'plan': None, 'action': 'create', 'plan_choices': TradingBotPlan.PLAN_CHOICES}
-            return render(request, 'custom_admin/bot_plan_form.html', context)
-        messages.success(request, 'Bot plan created successfully.')
-        return redirect('admin_bot_plans_list')
-
-    context = {'plan': None, 'action': 'create', 'plan_choices': TradingBotPlan.PLAN_CHOICES}
-    return render(request, 'custom_admin/bot_plan_form.html', context)
-
-
-@user_passes_test(is_admin)
-def admin_bot_plan_edit(request, plan_id):
-    """Edit an existing trading bot plan."""
-    plan = get_object_or_404(TradingBotPlan, id=plan_id)
-
-    if request.method == 'POST':
-        error = _save_bot_plan(request, plan=plan)
-        if error:
-            messages.error(request, error)
-        else:
-            messages.success(request, f'Bot plan "{plan.plan_type}" updated successfully.')
-            return redirect('admin_bot_plans_list')
-
-    context = {'plan': plan, 'action': 'edit', 'plan_choices': TradingBotPlan.PLAN_CHOICES}
-    return render(request, 'custom_admin/bot_plan_form.html', context)
-
-
-@user_passes_test(is_admin)
-def admin_bot_plan_delete(request, plan_id):
-    """Delete a trading bot plan."""
-    if request.method == 'POST':
-        plan = get_object_or_404(TradingBotPlan, id=plan_id)
-        plan_type = plan.plan_type
-        plan.delete()
-        messages.success(request, f'Bot plan "{plan_type}" deleted successfully.')
-        return redirect('admin_bot_plans_list')
-    return JsonResponse({'error': 'Invalid request'}, status=400)
-
-
-@user_passes_test(is_admin)
-def admin_bot_plan_toggle(request, plan_id):
-    """Toggle active/inactive status of a trading bot plan."""
-    if request.method == 'POST':
-        plan = get_object_or_404(TradingBotPlan, id=plan_id)
-        plan.is_active = not plan.is_active
-        plan.save()
-        status = 'activated' if plan.is_active else 'deactivated'
-        messages.success(request, f'Bot plan "{plan.plan_type}" {status}.')
-    return redirect('admin_bot_plans_list')
-
-
-# ── Investment Plans Admin Views ──────────────────────────────────────────────
 
 @user_passes_test(is_admin)
 def admin_investment_plans_list(request):

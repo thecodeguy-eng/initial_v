@@ -9,9 +9,6 @@
         <a href="{% url 'trading' %}"            class="mobile-nav-pill {% if active_page == 'trading' %}active{% endif %}">
             <i class="fas fa-exchange-alt"></i> Trade
         </a>
-        <a href="{% url 'trading_bot' %}"        class="mobile-nav-pill {% if active_page == 'trading_bot' %}active{% endif %}">
-            <i class="fas fa-robot"></i> Bots
-        </a>
         <a href="{% url 'copy_trading' %}"       class="mobile-nav-pill {% if active_page == 'copy_trading' %}active{% endif %}">
             <i class="fas fa-users"></i> Copy
         </a>
@@ -69,9 +66,6 @@
         <a href="{% url 'trading' %}"      class="sidebar-link {% if active_page == 'trading' %}active{% endif %}">
             <i class="fas fa-exchange-alt sidebar-icon"></i> Live Trading
         </a>
-        <a href="{% url 'trading_bot' %}"  class="sidebar-link {% if active_page == 'trading_bot' %}active{% endif %}">
-            <i class="fas fa-robot sidebar-icon"></i> Trading Bots
-        </a>
         <a href="{% url 'copy_trading' %}" class="sidebar-link {% if active_page == 'copy_trading' %}active{% endif %}">
             <i class="fas fa-users sidebar-icon"></i> Copy Trading
         </a>
@@ -97,16 +91,9 @@
         <a href="{% url 'deposit' %}"      class="sidebar-link {% if active_page == 'deposit' %}active{% endif %}">
             <i class="fas fa-arrow-circle-down sidebar-icon"></i> Deposit
         </a>
-        {% if withdrawal_enabled %}
         <a href="{% url 'withdrawal' %}"   class="sidebar-link {% if active_page == 'withdrawal' %}active{% endif %}">
             <i class="fas fa-arrow-circle-up sidebar-icon"></i> Withdraw
         </a>
-        {% else %}
-        <span class="sidebar-link-disabled">
-            <i class="fas fa-lock sidebar-icon"></i> Withdraw
-            <span class="sidebar-locked-badge">Locked</span>
-        </span>
-        {% endif %}
         <a href="{% url 'payment_page' %}" class="sidebar-link {% if active_page == 'payment' %}active{% endif %}">
             <i class="fas fa-credit-card sidebar-icon"></i> Payment
         </a>
@@ -135,15 +122,9 @@
         <a href="{% url 'deposit' %}" class="sidebar-deposit-btn">
             <i class="fas fa-plus"></i> Deposit Funds
         </a>
-        {% if withdrawal_enabled %}
         <a href="{% url 'withdrawal' %}" class="sidebar-withdraw-btn">
             <i class="fas fa-minus"></i> Withdraw
         </a>
-        {% else %}
-        <span class="sidebar-withdraw-btn disabled">
-            <i class="fas fa-lock"></i> Withdraw Locked
-        </span>
-        {% endif %}
     </div>
 
 </aside>

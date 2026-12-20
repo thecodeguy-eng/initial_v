@@ -27,7 +27,6 @@
                 <option value="all" {% if status == 'all' %}selected{% endif %}>All Status</option>
                 <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
                 <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
-                <option value="withdrawal_approved" {% if status == 'withdrawal_approved' %}selected{% endif %}>Withdrawal Approved</option>
             </select>
         </div>
         <button type="submit" class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-lg text-white font-semibold">
@@ -77,10 +76,7 @@
                             {% else %}
                             <span class="px-2 py-1 bg-red-500/20 text-red-400 text-xs rounded-full inline-block">Inactive</span>
                             {% endif %}
-                            
-                            {% if user.withdrawal_approved %}
-                            <span class="px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded-full inline-block">Withdrawal OK</span>
-                            {% endif %}
+
                         </div>
                     </td>
                     <td class="px-6 py-4 text-gray-400 text-sm">{{ user.created_at|date:"M d, Y" }}</td>

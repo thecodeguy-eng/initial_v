@@ -147,7 +147,7 @@ class PublicFiguresFollowSettingsTests(TestCase):
     def test_pages_show_admin_configured_limits_and_fee(self):
         PlatformSettings.objects.create(minimum_deposit=0, minimum_withdrawal=Decimal('10'),
                                         withdrawal_fee_percentage=Decimal('10'))
-        self.client.force_login(make_user(withdrawal_approved=True, account_balance=Decimal('100')))
+        self.client.force_login(make_user(account_balance=Decimal('100'), total_deposit=Decimal('100')))
 
         page = self.client.get(reverse('withdrawal')).content.decode()
         self.assertIn('Minimum withdrawal: $10.00', page)
@@ -293,6 +293,7 @@ class ApprovalFlowTests(TestCase):
     @patch('platform_app.views.send_admin_payment_pending_email')
     def test_withdrawal_request_alerts_admins(self, mail):
         PlatformSettings.objects.create(minimum_withdrawal=Decimal('1'))
+        User.objects.filter(pk=self.user.pk).update(total_deposit=Decimal('10'))
         self.client.force_login(self.user)
         with patch('platform_app.views.get_crypto_price', return_value=Decimal('50000')):
             self.client.post(reverse('withdrawal'), {'amount': '5', 'cryptocurrency': 'BTC', 'wallet_address': 'bc1qxyz'})
@@ -535,3 +536,23 @@ class CopyTradingRulesTests(TestCase):
                                                commission_paid=Decimal('5'), is_active=False)
         self.assertFalse(self.client.post(self.url).json()['success'])
         self.assertEqual(CopyTradingSubscription.objects.filter(user=user).count(), 1)
+
+
+class WithdrawalOpenToAllTests(TestCase):
+    def test_withdraw_needs_a_deposit_not_admin_approval(self):
+        user = make_user(account_balance=Decimal('100'), total_deposit=Decimal('0'))
+        self.client.force_login(user)
+        page = self.client.get(reverse('withdrawal')).content.decode()
+        self.assertIn('Make a deposit first', page)
+        self.assertNotIn('name="wallet_address"', page)
+        self.client.post(reverse('withdrawal'), {'amount': '60', 'cryptocurrency': 'BTC', 'wallet_address': 'bc1q'})
+        self.assertFalse(Transaction.objects.filter(user=user, transaction_type='WITHDRAWAL').exists())
+
+    def test_depositor_gets_the_form_without_approval(self):
+        user = make_user(account_balance=Decimal('100'), total_deposit=Decimal('100'))
+        self.client.force_login(user)
+        page = self.client.get(reverse('withdrawal')).content.decode()
+        self.assertIn('name="wallet_address"', page)
+        dash = self.client.get(reverse('dashboard')).content.decode()
+        self.assertNotIn('Withdraw Locked', dash)
+        self.assertNotIn('trading-bot', dash)

@@ -10,7 +10,7 @@
 </style>
 {% endblock %}
 {% block content %}
-{% include 'partials/_dashboard_sidebar.html' with active_page='dashboard' %}
+{% include 'partials/_dashboard_sidebar.html' with active_page='withdrawal' %}
 <section class="py-12" style="background:var(--bg);">
     <div class="max-w-lg mx-auto px-4">
         <div class="card p-8 md:p-10" style="box-shadow:var(--shadow);">
@@ -28,6 +28,16 @@
                 <p class="title-font text-3xl" style="color:var(--pos);">${{ user.account_balance|floatformat:2 }}</p>
             </div>
 
+            {% if not has_deposited %}
+            <div class="p-5 rounded-xl text-center" style="background:var(--warn-bg); border:1px solid var(--warn-line);">
+                <i class="fas fa-wallet text-2xl mb-2" style="color:var(--warn);"></i>
+                <h3 class="font-semibold mb-1" style="color:var(--text-main);">Make a deposit first</h3>
+                <p class="text-sm mb-4" style="color:var(--text-muted);">You need to fund your account before you can request a withdrawal.</p>
+                <a href="{% url 'deposit' %}" class="btn-primary inline-block px-5 py-2.5 rounded-lg text-sm">
+                    <i class="fas fa-plus mr-1.5"></i>Deposit Funds
+                </a>
+            </div>
+            {% else %}
             <form method="post" class="space-y-5">
                 {% csrf_token %}
 
@@ -75,6 +85,7 @@
                     Request Withdrawal <i class="fas fa-paper-plane ml-1.5"></i>
                 </button>
             </form>
+            {% endif %}
         </div>
     </div>
 </section>
