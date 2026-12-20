@@ -636,3 +636,15 @@ class CancellationRequestTests(TestCase):
         page = self.client.get(reverse('admin_cancellations_list')).content.decode()
         self.assertIn('Gold', page)
         self.assertIn('Approve', page)
+
+
+class ErrorPageSurvivesDatabaseOutageTests(TestCase):
+    def test_500_falls_back_to_plain_page_when_branded_one_cannot_render(self):
+        from django.db.utils import OperationalError
+        from django.test import RequestFactory
+        from . import views
+        request = RequestFactory().get('/')
+        with patch('platform_app.views.render', side_effect=OperationalError('database is down')):
+            response = views.handler500(request)
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("be right back", response.content.decode())

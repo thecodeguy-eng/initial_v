@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponseServerError, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
 from django.db import transaction as db_transaction
@@ -281,9 +281,33 @@ def handler403(request, exception):
     return render(request, '403.html', status=403)
 
 
+_PLAIN_500 = (
+    '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<title>Temporarily unavailable | Mirrormarkettrading</title>'
+    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
+    'background:#0b1416;color:#e8f0f0;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}'
+    'a{display:inline-block;margin-top:18px;padding:10px 20px;border-radius:8px;background:#e8f0f0;color:#0b1416;'
+    'text-decoration:none;font-weight:600}</style></head><body><div>'
+    '<h1 style="font-size:24px;margin:0 0 8px">We\'ll be right back</h1>'
+    '<p style="color:#9fb3b5;margin:0">Something went wrong on our side. Please try again in a moment.</p>'
+    '<a href="/">Reload</a></div></body></html>'
+)
+
+
 def handler500(request):
-    """Custom 500 error handler"""
-    return render(request, '500.html', status=500)
+    """Custom 500 error handler.
+
+    The branded page extends base.html, which needs the database (logged-in
+    user, settings). If the error *was* the database, rendering it fails too and
+    the whole function crashes (Vercel's FUNCTION_INVOCATION_FAILED page), so
+    fall back to a self-contained page that touches nothing.
+    """
+    try:
+        return render(request, '500.html', status=500)
+    except Exception:
+        logger.exception('500 page failed to render; serving plain fallback')
+        return HttpResponseServerError(_PLAIN_500)
 
 
 def get_crypto_price(symbol):
