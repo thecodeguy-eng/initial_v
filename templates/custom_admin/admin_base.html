@@ -115,7 +115,6 @@
                 <div class="ad-group-label">Money</div>
                 <a href="{% url 'admin_transactions_list' %}" class="nav-link ad-link {% if 'transactions' in request.path %}active{% endif %}"><i class="fas fa-exchange-alt"></i>Transactions</a>
                 <a href="{% url 'admin_cancellations_list' %}" class="nav-link ad-link {% if 'cancellations' in request.path %}active{% endif %}"><i class="fas fa-ban"></i>Cancellations{% if admin_pending_cancellations %}<span class="ad-badge">{{ admin_pending_cancellations }}</span>{% endif %}</a>
-                <a href="{% url 'admin_live_trades_list' %}" class="nav-link ad-link {% if 'live-trades' in request.path %}active{% endif %}"><i class="fas fa-random"></i>Live trades</a>
                 <a href="{% url 'admin_trade_history_list' %}" class="nav-link ad-link {% if 'trade-history' in request.path %}active{% endif %}"><i class="fas fa-receipt"></i>Trade history</a>
 
                 <div class="ad-group-label">Products</div>

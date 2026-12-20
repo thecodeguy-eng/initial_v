@@ -94,7 +94,6 @@ urlpatterns = [
     path('custom-admin/transactions/<int:transaction_id>/action/', admin_views.admin_transaction_action, name='admin_transaction_action'),
     path('custom-admin/transactions/<int:transaction_id>/delete/', admin_views.admin_transaction_delete, name='admin_transaction_delete'),
 
-    path('custom-admin/live-trades/', admin_views.admin_live_trades_list, name='admin_live_trades_list'),
     path('custom-admin/cancellations/', admin_views.admin_cancellations_list, name='admin_cancellations_list'),
     path('custom-admin/cancellations/<int:request_id>/action/', admin_views.admin_cancellation_action, name='admin_cancellation_action'),
 
