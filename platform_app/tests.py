@@ -648,3 +648,13 @@ class ErrorPageSurvivesDatabaseOutageTests(TestCase):
             response = views.handler500(request)
         self.assertEqual(response.status_code, 500)
         self.assertIn("be right back", response.content.decode())
+
+
+class AdminSurvivesBrokenBadgeTests(TestCase):
+    def test_admin_page_loads_even_if_cancellation_count_fails(self):
+        from django.db import DatabaseError
+        self.client.force_login(make_user('boss', 'boss@example.com', is_staff=True, is_superuser=True))
+        with patch('platform_app.context_processors.CancellationRequest.objects.filter',
+                   side_effect=DatabaseError('relation "cancellation_requests" does not exist')):
+            response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
