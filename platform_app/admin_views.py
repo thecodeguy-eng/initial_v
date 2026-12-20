@@ -24,6 +24,7 @@ from .security import rate_limited
 logger = logging.getLogger(__name__)
 
 from .models import (
+    CancellationRequest,
     User, WalletAddress, UserBotSubscription,
     CopyTrader, CopyTraderPlan, CopyTradingSubscription, Transaction, Portfolio,
     Trade, TradeHistory, PlatformSettings, SupportChat, SupportMessage,
@@ -1500,3 +1501,88 @@ def admin_system_logs(request):
     }
     
     return render(request, 'custom_admin/system_logs.html', context)
+
+# ── Cancellation requests (copy trades / investment plans) ──────────────────
+
+@user_passes_test(is_admin)
+def admin_cancellations_list(request):
+    status = request.GET.get('status', 'pending')
+    requests_qs = CancellationRequest.objects.select_related(
+        'user', 'copy_subscription__trader', 'investment__plan', 'reviewed_by')
+    if status != 'all':
+        requests_qs = requests_qs.filter(status=status.upper())
+    context = {
+        'cancellations': requests_qs[:200],
+        'status': status,
+        'pending_count': CancellationRequest.objects.filter(status='PENDING').count(),
+    }
+    return render(request, 'custom_admin/cancellations_list.html', context)
+
+
+@user_passes_test(is_admin)
+def admin_cancellation_action(request, request_id):
+    """Approve: stop the copy trade / cancel the investment and refund the principal. Reject: leave it running."""
+    if request.method != 'POST':
+        return redirect('admin_cancellations_list')
+    action = request.POST.get('action')
+
+    with db_transaction.atomic():
+        cancel = get_object_or_404(CancellationRequest.objects.select_for_update(), id=request_id)
+        if cancel.status != 'PENDING':
+            messages.info(request, 'That request was already handled.')
+            return redirect('admin_cancellations_list')
+
+        if action == 'reject':
+            cancel.status = 'REJECTED'
+            cancel.reviewed_by = request.user
+            cancel.reviewed_at = timezone.now()
+            cancel.save()
+            SystemLog.objects.create(level='INFO', action='REJECT_CANCELLATION', user=request.user,
+                                     ip_address=request.META.get('REMOTE_ADDR'),
+                                     description=f'Rejected {cancel.get_kind_display()} cancellation for {cancel.user.username} ({cancel.target_name})')
+            messages.success(request, f'Rejected - {cancel.user.username}\'s {cancel.target_name} keeps running.')
+            return redirect('admin_cancellations_list')
+
+        if action != 'approve':
+            return redirect('admin_cancellations_list')
+
+        user = User.objects.select_for_update().get(pk=cancel.user_id)
+        now = timezone.now()
+        if cancel.kind == 'COPY_TRADE':
+            sub = CopyTradingSubscription.objects.select_for_update().filter(pk=cancel.copy_subscription_id).first()
+            if not sub or not sub.is_active:
+                messages.error(request, 'This copy trade has already ended, so there is nothing to cancel.')
+                return redirect('admin_cancellations_list')
+            sub.is_active = False
+            sub.end_date = now
+            sub.save()
+            trader = sub.trader
+            trader.followers_count = max(0, trader.followers_count - 1)
+            trader.save()
+            refund = sub.amount_invested
+        else:
+            inv = UserInvestment.objects.select_for_update().filter(pk=cancel.investment_id).first()
+            if not inv or inv.status != 'ACTIVE':
+                messages.error(request, 'This investment is no longer active, so there is nothing to cancel.')
+                return redirect('admin_cancellations_list')
+            inv.status = 'CANCELLED'
+            inv.completed_at = now
+            inv.save()
+            refund = inv.amount_invested
+
+        user.account_balance += refund
+        user.save()
+        Transaction.objects.create(
+            user=user, transaction_type='REFUND', amount=refund, currency=user.preferred_currency,
+            status='COMPLETED', description=f'Refund: {cancel.get_kind_display()} cancelled ({cancel.target_name})')
+        cancel.amount = refund
+        cancel.status = 'APPROVED'
+        cancel.reviewed_by = request.user
+        cancel.reviewed_at = now
+        cancel.save()
+        SystemLog.objects.create(level='INFO', action='APPROVE_CANCELLATION', user=request.user,
+                                 ip_address=request.META.get('REMOTE_ADDR'),
+                                 description=f'Approved {cancel.get_kind_display()} cancellation for {user.username} ({cancel.target_name}), refunded ${refund}')
+
+    messages.success(request, f'Approved - ${refund:,.2f} returned to {user.username}\'s balance.')
+    return redirect('admin_cancellations_list')

@@ -1,0 +1,73 @@
+{% extends 'custom_admin/admin_base.html' %}
+
+{% block title %}Cancellation Requests - Admin{% endblock %}
+
+{% block admin_content %}
+<div class="mb-8">
+    <h2 class="text-3xl font-bold gradient-text mb-2">Cancellation Requests</h2>
+    <p class="text-gray-400">Users asking to stop a copy trade or cancel an investment plan. Approving stops it and returns the amount they put in to their balance; rejecting leaves it running.</p>
+</div>
+
+<form method="GET" class="admin-card p-4 rounded-xl mb-6 flex flex-wrap gap-3 items-center">
+    <select name="status" class="bg-slate-800 border border-slate-600 rounded-lg px-4 py-2 text-white" onchange="this.form.submit()">
+        <option value="pending"  {% if status == 'pending' %}selected{% endif %}>Pending ({{ pending_count }})</option>
+        <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
+        <option value="all"      {% if status == 'all' %}selected{% endif %}>All</option>
+    </select>
+</form>
+
+<div class="admin-card rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead class="bg-slate-800/50">
+                <tr>
+                    <th class="px-6 py-4 text-left text-gray-400 font-semibold text-sm">User</th>
+                    <th class="px-6 py-4 text-left text-gray-400 font-semibold text-sm">Cancel</th>
+                    <th class="px-6 py-4 text-left text-gray-400 font-semibold text-sm">Refund</th>
+                    <th class="px-6 py-4 text-left text-gray-400 font-semibold text-sm">Reason</th>
+                    <th class="px-6 py-4 text-left text-gray-400 font-semibold text-sm">Requested</th>
+                    <th class="px-6 py-4 text-center text-gray-400 font-semibold text-sm">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cancellations %}
+                <tr class="border-t border-slate-700">
+                    <td class="px-6 py-4">
+                        <a href="{% url 'admin_user_detail' c.user.id %}" class="text-white font-medium hover:underline">{{ c.user.username }}</a>
+                        <p class="text-gray-400 text-xs">{{ c.user.email }}</p>
+                    </td>
+                    <td class="px-6 py-4">
+                        <p class="text-white">{{ c.target_name }}</p>
+                        <p class="text-gray-400 text-xs">{{ c.get_kind_display }}</p>
+                    </td>
+                    <td class="px-6 py-4 text-white font-semibold">${{ c.amount|floatformat:2 }}</td>
+                    <td class="px-6 py-4 text-gray-300 text-sm max-w-xs">{{ c.reason|default:"-" }}</td>
+                    <td class="px-6 py-4 text-gray-400 text-sm">{{ c.created_at|date:"M d, Y H:i" }}</td>
+                    <td class="px-6 py-4 text-center">
+                        {% if c.status == 'PENDING' %}
+                        <div class="flex justify-center gap-2">
+                            <form method="POST" action="{% url 'admin_cancellation_action' c.id %}"
+                                  onsubmit="return confirm('Approve? This stops {{ c.target_name|escapejs }} and refunds ${{ c.amount|floatformat:2 }} to {{ c.user.username|escapejs }}.')">
+                                {% csrf_token %}
+                                <button name="action" value="approve" class="bg-green-600 hover:bg-green-700 px-3 py-1.5 rounded text-white text-sm">Approve</button>
+                            </form>
+                            <form method="POST" action="{% url 'admin_cancellation_action' c.id %}">
+                                {% csrf_token %}
+                                <button name="action" value="reject" class="bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded text-white text-sm">Reject</button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <span class="px-2 py-1 text-xs rounded-full {% if c.status == 'APPROVED' %}bg-green-500/20 text-green-400{% else %}bg-red-500/20 text-red-400{% endif %}">{{ c.get_status_display }}</span>
+                        <p class="text-gray-500 text-xs mt-1">{% if c.reviewed_by %}{{ c.reviewed_by.username }} · {% endif %}{{ c.reviewed_at|date:"M d, H:i" }}</p>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="px-6 py-12 text-center text-gray-400">No {% if status != 'all' %}{{ status }} {% endif %}cancellation requests.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

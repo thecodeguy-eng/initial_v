@@ -76,7 +76,17 @@
                         <a href="{% url 'copy_trader_detail' sub.trader.id %}" class="font-medium text-sm hover:underline" style="color:var(--text-main);">{{ sub.trader.name }}</a>
                         <p class="text-xs text-gray-400">{% if sub.plan %}{{ sub.plan.display_name }} plan{% else %}Standard{% endif %} &middot; since {{ sub.start_date|date:"M d, Y" }}</p>
                     </div>
-                    <p class="font-semibold text-sm" style="color:var(--text-main);">${{ sub.amount_invested|floatformat:2 }}</p>
+                    <div class="text-right">
+                        <p class="font-semibold text-sm" style="color:var(--text-main);">${{ sub.amount_invested|floatformat:2 }}</p>
+                        {% if sub.id in pending_cancel_ids %}
+                        <span class="text-xs font-medium" style="color:var(--warn);"><i class="fas fa-clock mr-1"></i>Cancellation pending</span>
+                        {% else %}
+                        <form method="post" action="{% url 'request_cancellation' 'copy-trade' sub.id %}" onsubmit="var r = prompt('Why do you want to cancel? (optional)\n\nAn admin will review your request. If approved, the amount you invested is returned to your balance.'); if (r === null) return false; this.reason.value = r; return true;">
+                            {% csrf_token %}<input type="hidden" name="reason">
+                            <button type="submit" class="text-xs font-medium hover:underline" style="color:var(--neg);">Request cancellation</button>
+                        </form>
+                        {% endif %}
+                    </div>
                 </div>
                 {% endfor %}
             </div>

@@ -36,6 +36,7 @@ urlpatterns = [
     path('investments/', views.investment_plans, name='investment_plans'),
     path('investments/<int:plan_id>/', views.investment_plan_detail, name='investment_plan_detail'),
     path('investments/my/', views.my_investments, name='my_investments'),
+    path('cancel/<str:kind>/<int:item_id>/', views.request_cancellation, name='request_cancellation'),
 
     # Deposit & Withdrawal
     path('deposit/', views.deposit, name='deposit'),
@@ -94,6 +95,8 @@ urlpatterns = [
     path('custom-admin/transactions/<int:transaction_id>/delete/', admin_views.admin_transaction_delete, name='admin_transaction_delete'),
 
     path('custom-admin/live-trades/', admin_views.admin_live_trades_list, name='admin_live_trades_list'),
+    path('custom-admin/cancellations/', admin_views.admin_cancellations_list, name='admin_cancellations_list'),
+    path('custom-admin/cancellations/<int:request_id>/action/', admin_views.admin_cancellation_action, name='admin_cancellation_action'),
 
     path('custom-admin/trade-history/', admin_views.admin_trade_history_list, name='admin_trade_history_list'),
     path('custom-admin/trade-history/create/', admin_views.admin_trade_history_create, name='admin_trade_history_create'),

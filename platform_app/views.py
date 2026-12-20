@@ -26,6 +26,7 @@ from .geoip import get_country_from_ip, get_client_ip
 from .security import rate_limited, reset_rate_limit
 
 from .models import (
+    CancellationRequest,
     User, WalletAddress, CopyTrader, CopyTraderPlan, CopyTradingSubscription, Transaction, Portfolio,
     Trade, TradeHistory, PlatformSettings, SupportChat, SupportMessage, PasswordResetCode,
     InvestmentPlan, UserInvestment, UserActivity,
@@ -608,6 +609,7 @@ def copy_trading(request):
         'copy_trading_balance': copy_trading_balance,
         'has_deposited': _has_deposited(request.user),
         'copied_trader_ids': copied_trader_ids,
+        'pending_cancel_ids': _pending_cancel_ids(request.user, 'COPY_TRADE'),
     }
     return render(request, 'copy_trading.html', context)
 
@@ -890,8 +892,59 @@ def my_investments(request):
         'total_earned': total_earned,
         'active_count': active_count,
         'active_page': 'my_investments',
+        'pending_cancel_ids': _pending_cancel_ids(request.user, 'INVESTMENT'),
     }
     return render(request, 'my_investments.html', context)
+
+
+def _pending_cancel_ids(user, kind):
+    """Ids of the copy trades / investments this user is already waiting on a cancellation for."""
+    field = 'copy_subscription_id' if kind == 'COPY_TRADE' else 'investment_id'
+    return set(CancellationRequest.objects.filter(
+        user=user, kind=kind, status='PENDING').values_list(field, flat=True))
+
+
+@login_required
+def request_cancellation(request, kind, item_id):
+    """User asks to stop a copy trade or cancel an investment; an admin approves or rejects it."""
+    back = 'copy_trading' if kind == 'copy-trade' else 'my_investments'
+    if request.method != 'POST':
+        return redirect(back)
+
+    if kind == 'copy-trade':
+        item = get_object_or_404(CopyTradingSubscription, id=item_id, user=request.user, is_active=True)
+        lookup = {'kind': 'COPY_TRADE', 'copy_subscription': item}
+        label = f'copy trading with {item.trader.name}'
+    elif kind == 'investment':
+        item = get_object_or_404(UserInvestment, id=item_id, user=request.user, status='ACTIVE')
+        lookup = {'kind': 'INVESTMENT', 'investment': item}
+        label = f'your {item.plan.name} investment'
+    else:
+        return redirect('dashboard')
+
+    with db_transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)  # one pending request, even on double-click
+        if CancellationRequest.objects.filter(user=request.user, status='PENDING', **lookup).exists():
+            messages.info(request, f'You already asked to cancel {label}. An admin will review it soon.')
+            return redirect(back)
+        cancel = CancellationRequest.objects.create(
+            user=request.user, amount=item.amount_invested,
+            reason=request.POST.get('reason', '').strip()[:500], **lookup)
+
+    try:
+        send_admin_payment_pending_email(
+            kind=f'{cancel.get_kind_display()} cancellation',
+            username=request.user.username, email=request.user.email,
+            amount=f'{cancel.amount:,.2f}', reference=cancel.target_name,
+            when=timezone.now().strftime('%d %b %Y, %H:%M UTC'),
+            admin_url=request.build_absolute_uri(reverse('admin_cancellations_list')),
+            logo_url=request.build_absolute_uri(static('platform_app/img/logo-512.png')),
+        )
+    except Exception:
+        logger.exception('Cancellation-request email failed for %s', cancel.pk)
+
+    messages.success(request, f'Cancellation request sent for {label}. An admin will review it shortly.')
+    return redirect(back)
 
 
 # Deposit

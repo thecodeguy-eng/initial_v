@@ -13,6 +13,7 @@ from .views import REGISTER_TOKEN_SALT
 from .models import (
     User, PasswordResetCode, Transaction, CopyTrader, CopyTraderPlan,
     CopyTradingSubscription, PlatformSettings, SupportChat, SupportMessage,
+    CancellationRequest,
 )
 
 STRONG_PASSWORD = 'Sturdy-Pass-9431'
@@ -545,3 +546,93 @@ class WithdrawalOpenToAllTests(TestCase):
         dash = self.client.get(reverse('dashboard')).content.decode()
         self.assertNotIn('Withdraw Locked', dash)
         self.assertNotIn('trading-bot', dash)
+
+
+@patch('platform_app.views.send_admin_payment_pending_email')
+class CancellationRequestTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import InvestmentPlan, UserInvestment
+        self.user = make_user(account_balance=Decimal('0'), total_deposit=Decimal('600'))
+        self.admin = make_user('boss', 'boss@example.com', is_staff=True, is_superuser=True)
+        self.trader = CopyTrader.objects.create(
+            name='Ada Trader', country='X', country_flag='x', rating=Decimal('4.5'), followers_count=5,
+            profit_percentage_per_day=Decimal('1'), roi=Decimal('10'), commission_percentage=Decimal('10'))
+        self.sub = CopyTradingSubscription.objects.create(
+            user=self.user, trader=self.trader, amount_invested=Decimal('200'),
+            commission_paid=Decimal('20'), is_active=True)
+        plan = InvestmentPlan.objects.create(name='Gold', tier='GOLD', minimum_amount=Decimal('100'),
+                                             roi_percentage=Decimal('20'), duration_days=30)
+        self.inv = UserInvestment.objects.create(
+            user=self.user, plan=plan, amount_invested=Decimal('400'), expected_return=Decimal('480'),
+            profit_amount=Decimal('80'), end_date=timezone.now() + timedelta(days=30))
+
+    def _request(self, kind, item_id):
+        self.client.force_login(self.user)
+        return self.client.post(reverse('request_cancellation', args=[kind, item_id]), {'reason': 'need cash'})
+
+    def _decide(self, action):
+        self.client.force_login(self.admin)
+        req = CancellationRequest.objects.get(status='PENDING')
+        self.client.post(reverse('admin_cancellation_action', args=[req.id]), {'action': action})
+        req.refresh_from_db()
+        return req
+
+    def test_request_alone_changes_nothing_and_is_not_duplicated(self, mail):
+        self._request('copy-trade', self.sub.id)
+        self._request('copy-trade', self.sub.id)
+        self.assertEqual(CancellationRequest.objects.count(), 1)
+        self.assertEqual(mail.call_count, 1)
+        self.sub.refresh_from_db(); self.user.refresh_from_db()
+        self.assertTrue(self.sub.is_active)
+        self.assertEqual(self.user.account_balance, Decimal('0'))
+        self.assertIn('Cancellation pending', self.client.get(reverse('copy_trading')).content.decode())
+
+    def test_approve_copy_trade_stops_it_and_refunds_once(self, mail):
+        self._request('copy-trade', self.sub.id)
+        req = self._decide('approve')
+        self.assertEqual(req.status, 'APPROVED')
+        self.client.post(reverse('admin_cancellation_action', args=[req.id]), {'action': 'approve'})  # double click
+        self.sub.refresh_from_db(); self.user.refresh_from_db(); self.trader.refresh_from_db()
+        self.assertFalse(self.sub.is_active)
+        self.assertEqual(self.user.account_balance, Decimal('200'))
+        self.assertEqual(self.trader.followers_count, 4)
+        self.assertEqual(Transaction.objects.filter(user=self.user, transaction_type='REFUND').count(), 1)
+
+    def test_approve_investment_cancels_it_and_refunds_principal(self, mail):
+        self._request('investment', self.inv.id)
+        self._decide('approve')
+        self.inv.refresh_from_db(); self.user.refresh_from_db()
+        self.assertEqual(self.inv.status, 'CANCELLED')
+        self.assertEqual(self.user.account_balance, Decimal('400'))
+
+    def test_reject_keeps_it_running(self, mail):
+        self._request('investment', self.inv.id)
+        req = self._decide('reject')
+        self.assertEqual(req.status, 'REJECTED')
+        self.inv.refresh_from_db(); self.user.refresh_from_db()
+        self.assertEqual(self.inv.status, 'ACTIVE')
+        self.assertEqual(self.user.account_balance, Decimal('0'))
+
+    def test_cannot_cancel_someone_elses(self, mail):
+        other = make_user('bob', 'bob@example.com')
+        self.client.force_login(other)
+        r = self.client.post(reverse('request_cancellation', args=['investment', self.inv.id]))
+        self.assertEqual(r.status_code, 404)
+        self.assertFalse(CancellationRequest.objects.exists())
+
+    def test_non_admin_cannot_approve(self, mail):
+        self._request('copy-trade', self.sub.id)
+        req = CancellationRequest.objects.get()
+        self.client.post(reverse('admin_cancellation_action', args=[req.id]), {'action': 'approve'})
+        req.refresh_from_db()
+        self.assertEqual(req.status, 'PENDING')
+
+    def test_pages_render(self, mail):
+        self._request('investment', self.inv.id)
+        self.assertIn('Cancellation pending', self.client.get(reverse('my_investments')).content.decode())
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('admin_cancellations_list')).content.decode()
+        self.assertIn('Gold', page)
+        self.assertIn('Approve', page)

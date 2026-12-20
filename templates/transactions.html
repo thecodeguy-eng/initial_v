@@ -70,7 +70,7 @@
                                 </div>
                             </td>
                             <td class="px-5 py-4">
-                                {% if transaction.transaction_type == 'DEPOSIT' or transaction.transaction_type == 'PROFIT' %}
+                                {% if transaction.transaction_type == 'DEPOSIT' or transaction.transaction_type == 'PROFIT' or transaction.transaction_type == 'REFUND' %}
                                 <span class="text-sm font-semibold text-green-600">+${{ transaction.amount|floatformat:2 }}</span>
                                 {% elif transaction.transaction_type == 'WITHDRAWAL' %}
                                 <span class="text-sm font-semibold text-red-500">-${{ transaction.amount|floatformat:2 }}</span>

@@ -210,6 +210,7 @@ class Transaction(models.Model):
         ('COMMISSION', 'Commission'),
         ('BONUS', 'Bonus'),
         ('INVESTMENT', 'Investment Plan'),
+        ('REFUND', 'Cancellation Refund'),
     ]
     
     STATUS_CHOICES = [
@@ -589,3 +590,45 @@ class UserInvestment(models.Model):
         total = (self.end_date - self.start_date).days or 1
         elapsed = (timezone.now() - self.start_date).days
         return min(100, max(0, int(elapsed / total * 100)))
+
+class CancellationRequest(models.Model):
+    """A user's request to stop a copy trade or cancel an investment.
+    Nothing changes until an admin approves it; approval refunds the principal."""
+    KIND_CHOICES = [
+        ('COPY_TRADE', 'Copy Trading'),
+        ('INVESTMENT', 'Investment Plan'),
+    ]
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='cancellation_requests')
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    copy_subscription = models.ForeignKey(CopyTradingSubscription, on_delete=models.CASCADE,
+                                          null=True, blank=True, related_name='cancellation_requests')
+    investment = models.ForeignKey(UserInvestment, on_delete=models.CASCADE,
+                                   null=True, blank=True, related_name='cancellation_requests')
+    amount = models.DecimalField(max_digits=20, decimal_places=2, help_text='Principal refunded if approved')
+    reason = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='reviewed_cancellations')
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'cancellation_requests'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} - cancel {self.get_kind_display()} [{self.status}]"
+
+    @property
+    def target_name(self):
+        if self.kind == 'COPY_TRADE' and self.copy_subscription:
+            return self.copy_subscription.trader.name
+        if self.kind == 'INVESTMENT' and self.investment:
+            return self.investment.plan.name
+        return '-'

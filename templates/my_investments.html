@@ -326,6 +326,18 @@
                     </div>
                 </div>
 
+                {% if inv.status == 'ACTIVE' %}
+                <div style="margin-top:.75rem;text-align:right;">
+                    {% if inv.id in pending_cancel_ids %}
+                    <span style="font-size:.75rem;font-weight:600;color:var(--warn);"><i class="fas fa-clock" style="margin-right:.3rem;"></i>Cancellation pending admin review</span>
+                    {% else %}
+                    <form method="post" action="{% url 'request_cancellation' 'investment' inv.id %}" onsubmit="var r = prompt('Why do you want to cancel? (optional)\n\nAn admin will review your request. If approved, the amount you invested is returned to your balance.'); if (r === null) return false; this.reason.value = r; return true;">
+                        {% csrf_token %}<input type="hidden" name="reason">
+                        <button type="submit" style="font-size:.75rem;font-weight:600;color:var(--neg);background:none;border:1px solid var(--neg-line);border-radius:8px;padding:.35rem .75rem;cursor:pointer;">Request cancellation</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
         </div>
         {% empty %}
