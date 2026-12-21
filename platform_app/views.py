@@ -27,7 +27,8 @@ from .security import rate_limited, reset_rate_limit
 
 from .models import (
     CancellationRequest,
-    User, WalletAddress, CopyTrader, CopyTraderPlan, CopyTradingSubscription, Transaction, Portfolio,
+    User, WalletAddress, TradingBotPlan, UserBotSubscription,
+    CopyTrader, CopyTraderPlan, CopyTradingSubscription, Transaction, Portfolio,
     Trade, TradeHistory, PlatformSettings, SupportChat, SupportMessage, PasswordResetCode,
     InvestmentPlan, UserInvestment, UserActivity,
 )
@@ -579,12 +580,14 @@ def dashboard(request):
     """Main dashboard"""
     user = request.user
     recent_transactions = Transaction.objects.filter(user=user)[:10]
+    active_bots = UserBotSubscription.objects.filter(user=user, is_active=True)
     active_copy_trades = CopyTradingSubscription.objects.filter(user=user, is_active=True)
     copy_trading_balance = sum((sub.amount_invested for sub in active_copy_trades), Decimal('0'))
 
     context = {
         'user': user,
         'recent_transactions': recent_transactions,
+        'active_bots': active_bots,
         'active_copy_trades': active_copy_trades,
         'copy_trading_balance': copy_trading_balance,
     }
@@ -612,6 +615,38 @@ def portfolio(request):
     }
     
     return render(request, 'portfolio.html', context)
+
+
+# Trading Bot Plans
+@login_required
+def trading_bot(request):
+    """Trading bot plans"""
+    plans = TradingBotPlan.objects.filter(is_active=True)
+    user_subscriptions = UserBotSubscription.objects.filter(user=request.user, is_active=True)
+    
+    context = {
+        'plans': plans,
+        'user_subscriptions': user_subscriptions,
+    }
+    
+    return render(request, 'trading_bot.html', context)
+
+
+@login_required
+def purchase_bot(request, plan_id):
+    """Purchase trading bot plan"""
+    plan = get_object_or_404(TradingBotPlan, id=plan_id, is_active=True)
+    
+    if request.method == 'POST':
+        request.session['purchase_type'] = 'bot'
+        request.session['purchase_id'] = plan_id
+        request.session['purchase_amount'] = str(plan.price)
+        return redirect('payment_page')
+
+    # Purchases are initiated via POST from trading_bot.html; a direct GET
+    # just sends the user back to pick a plan instead of 500ing on a
+    # template that was never built for this dead branch.
+    return redirect('trading_bot')
 
 
 # Copy Trading
@@ -1024,10 +1059,7 @@ def payment_page(request):
     elif 'purchase_amount' in request.session:
         amount = Decimal(request.session['purchase_amount'])
     
-    if amount is None or purchase_type == 'bot':
-        # 'bot' sessions are left over from the removed trading-bot feature.
-        for key in ('purchase_type', 'purchase_id', 'purchase_amount'):
-            request.session.pop(key, None)
+    if amount is None:
         messages.error(request, 'Invalid payment session. Please try again.')
         return redirect('dashboard')
     
@@ -1073,15 +1105,24 @@ def payment_page(request):
         crypto_price = get_crypto_price(selected_crypto)
         actual_crypto_amount = amount / crypto_price if crypto_price > 0 else Decimal('0')
 
+        bot_plan = None
+        description = None
+        if purchase_type == 'bot':
+            bot_plan = TradingBotPlan.objects.filter(id=request.session.get('purchase_id')).first()
+            if bot_plan:
+                description = f'Bot plan purchase: {bot_plan.get_plan_type_display()}'
+
         transaction = Transaction.objects.create(
             user=request.user,
-            transaction_type='DEPOSIT' if purchase_type == 'deposit' else 'COPY_TRADE',
+            transaction_type='DEPOSIT' if purchase_type == 'deposit' else 'BOT_PURCHASE' if purchase_type == 'bot' else 'COPY_TRADE',
             amount=amount,
             currency=request.user.preferred_currency,
             crypto_currency=selected_crypto,
             crypto_amount=actual_crypto_amount,
             proof_image=proof_image,
             blockchain_transaction_id=blockchain_tx_id,
+            bot_plan=bot_plan,
+            description=description,
             status='PENDING'
         )
         

@@ -28,6 +28,10 @@ urlpatterns = [
     # Trading
     
     
+    # Trading Bot
+    path('trading-bot/', views.trading_bot, name='trading_bot'),
+    path('trading-bot/purchase/<int:plan_id>/', views.purchase_bot, name='purchase_bot'),
+
     # Copy Trading
     path('copy-trading/', views.copy_trading, name='copy_trading'),
     path('copy-trading/<int:trader_id>/', views.copy_trader_detail, name='copy_trader_detail'),
@@ -112,6 +116,13 @@ urlpatterns = [
     path('custom-admin/traders/<int:trader_id>/plans/<int:plan_id>/delete/', admin_views.admin_trader_plan_delete, name='admin_trader_plan_delete'),
     path('custom-admin/traders/<int:trader_id>/plans/<int:plan_id>/toggle/', admin_views.admin_trader_plan_toggle, name='admin_trader_plan_toggle'),
 
+
+    # Bot Plans Management
+    path('custom-admin/bot-plans/', admin_views.admin_bot_plans_list, name='admin_bot_plans_list'),
+    path('custom-admin/bot-plans/create/', admin_views.admin_bot_plan_create, name='admin_bot_plan_create'),
+    path('custom-admin/bot-plans/<int:plan_id>/edit/', admin_views.admin_bot_plan_edit, name='admin_bot_plan_edit'),
+    path('custom-admin/bot-plans/<int:plan_id>/delete/', admin_views.admin_bot_plan_delete, name='admin_bot_plan_delete'),
+    path('custom-admin/bot-plans/<int:plan_id>/toggle/', admin_views.admin_bot_plan_toggle, name='admin_bot_plan_toggle'),
 
     # ── Investment Plans Management ───────────────────────────────────────────
     path('custom-admin/investment-plans/', admin_views.admin_investment_plans_list, name='admin_investment_plans_list'),

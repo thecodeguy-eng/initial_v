@@ -545,7 +545,6 @@ class WithdrawalOpenToAllTests(TestCase):
         self.assertIn('name="wallet_address"', page)
         dash = self.client.get(reverse('dashboard')).content.decode()
         self.assertNotIn('Withdraw Locked', dash)
-        self.assertNotIn('trading-bot', dash)
 
 
 @patch('platform_app.views.send_admin_payment_pending_email')
@@ -658,3 +657,24 @@ class AdminSurvivesBrokenBadgeTests(TestCase):
                    side_effect=DatabaseError('relation "cancellation_requests" does not exist')):
             response = self.client.get(reverse('admin_dashboard'))
         self.assertEqual(response.status_code, 200)
+
+
+class TradingBotsBackTests(TestCase):
+    def test_bot_purchase_flow_works_and_live_trading_stays_gone(self):
+        from .models import TradingBotPlan
+        plan = TradingBotPlan.objects.create(plan_type='BASIC', price=Decimal('100'),
+                                             daily_profit_percentage=Decimal('2'), features=['x'])
+        user = make_user(account_balance=Decimal('0'), total_deposit=Decimal('0'))
+        self.client.force_login(user)
+        page = self.client.get(reverse('trading_bot')).content.decode()
+        self.assertIn('AI Trading Bots', page)
+        # picking a plan sends the user to pay for it, with the plan price
+        r = self.client.post(reverse('purchase_bot', args=[plan.id]))
+        self.assertRedirects(r, reverse('payment_page'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session['purchase_type'], 'bot')
+        self.assertEqual(self.client.session['purchase_amount'], '100.00')
+        self.assertIn('Trading Bots', self.client.get(reverse('dashboard')).content.decode())
+        self.assertEqual(self.client.get('/trading/').status_code, 404)
+        admin = make_user('boss', 'boss@example.com', is_staff=True, is_superuser=True)
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(reverse('admin_bot_plans_list')).status_code, 200)

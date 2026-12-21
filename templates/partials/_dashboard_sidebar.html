@@ -6,6 +6,9 @@
         <a href="{% url 'dashboard' %}"          class="mobile-nav-pill {% if active_page == 'dashboard' %}active{% endif %}">
             <i class="fas fa-home"></i> Home
         </a>
+        <a href="{% url 'trading_bot' %}"        class="mobile-nav-pill {% if active_page == 'trading_bot' %}active{% endif %}">
+            <i class="fas fa-robot"></i> Bots
+        </a>
         <a href="{% url 'copy_trading' %}"       class="mobile-nav-pill {% if active_page == 'copy_trading' %}active{% endif %}">
             <i class="fas fa-users"></i> Copy
         </a>
@@ -60,6 +63,9 @@
     {# Trading #}
     <p class="sidebar-section-label">Trading</p>
     <nav class="sidebar-nav">
+        <a href="{% url 'trading_bot' %}"  class="sidebar-link {% if active_page == 'trading_bot' %}active{% endif %}">
+            <i class="fas fa-robot sidebar-icon"></i> Trading Bots
+        </a>
         <a href="{% url 'copy_trading' %}" class="sidebar-link {% if active_page == 'copy_trading' %}active{% endif %}">
             <i class="fas fa-users sidebar-icon"></i> Copy Trading
         </a>
