@@ -196,6 +196,11 @@ class CopyTradingSubscription(models.Model):
     def __str__(self):
         return f"{self.user.username} copying {self.trader.name}"
 
+    @property
+    def trading_balance(self):
+        """What this copy trade is worth right now: money put in plus profit (or minus loss), never below zero."""
+        return max(self.amount_invested + self.total_earned, Decimal('0'))
+
 
 class Transaction(models.Model):
     """All user transactions"""
@@ -304,6 +309,8 @@ class TradeHistory(models.Model):
                                        help_text='Positive for profit, negative for a loss')
     commission = models.DecimalField(max_digits=20, decimal_places=2, default=0)
     notes = models.TextField(blank=True)
+    trading_applied = models.DecimalField(max_digits=20, decimal_places=2, default=0,
+                                          help_text='Part of the net result that went to the user\'s trading balance (the rest went to the account balance)')
     recorded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name='trade_entries_recorded')
     created_at = models.DateTimeField(auto_now_add=True)

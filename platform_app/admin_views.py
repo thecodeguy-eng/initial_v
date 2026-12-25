@@ -20,6 +20,7 @@ from .email_service import (
     send_user_transaction_approved_email, send_user_support_reply_email,
 )
 from .security import rate_limited
+from .trading_balance import credit_trade_entry, reverse_trade_entry
 
 logger = logging.getLogger(__name__)
 
@@ -364,9 +365,7 @@ def admin_user_detail(request, user_id):
                 recorded_by=request.user,
             )
 
-            user.account_balance += entry.net_amount
-            user.total_profit += profit_loss
-            user.save()
+            credit_trade_entry(user, entry)
 
             SystemLog.objects.create(
                 level='INFO',
@@ -381,9 +380,7 @@ def admin_user_detail(request, user_id):
         elif action == 'delete_trade':
             entry = get_object_or_404(TradeHistory, id=request.POST.get('trade_id'), user=user)
 
-            user.account_balance -= entry.net_amount
-            user.total_profit -= entry.profit_loss
-            user.save()
+            reverse_trade_entry(user, entry)
 
             entry.delete()
             messages.success(request, 'Trade entry removed and balance adjusted back')
@@ -1486,9 +1483,7 @@ def admin_trade_history_create(request):
             recorded_by=request.user,
         )
 
-        user.account_balance += entry.net_amount
-        user.total_profit += profit_loss
-        user.save()
+        credit_trade_entry(user, entry)
 
         SystemLog.objects.create(
             level='INFO',
@@ -1510,9 +1505,7 @@ def admin_trade_history_delete(request, entry_id):
         entry = get_object_or_404(TradeHistory, id=entry_id)
         user = entry.user
 
-        user.account_balance -= entry.net_amount
-        user.total_profit -= entry.profit_loss
-        user.save()
+        reverse_trade_entry(user, entry)
 
         entry.delete()
         messages.success(request, 'Trade entry removed and balance adjusted back')
@@ -1636,7 +1629,7 @@ def admin_cancellation_action(request, request_id):
             trader = sub.trader
             trader.followers_count = max(0, trader.followers_count - 1)
             trader.save()
-            refund = sub.amount_invested
+            refund = sub.trading_balance
         else:
             inv = UserInvestment.objects.select_for_update().filter(pk=cancel.investment_id).first()
             if not inv or inv.status != 'ACTIVE':

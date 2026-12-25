@@ -40,7 +40,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                     <div class="stat-card">
                         <div class="stat-icon" style="background:var(--tint);"><i class="fas fa-wallet" style="color:var(--text-main);"></i></div>
                         <p class="text-xs mb-1" style="color:var(--text-muted);">Account Balance</p>
@@ -49,14 +49,9 @@
                     </div>
                     <div class="stat-card">
                         <div class="stat-icon" style="background:var(--pos-bg);"><i class="fas fa-user-tie" style="color:var(--text-main);"></i></div>
-                        <p class="text-xs mb-1" style="color:var(--text-muted);">In Copy Trading</p>
+                        <p class="text-xs mb-1" style="color:var(--text-muted);">Trading Balance</p>
                         <p class="title-font text-xl" style="color:var(--text-main);">${{ copy_trading_balance|floatformat:2 }}</p>
-                        <p class="text-xs mt-1" style="color:var(--text-muted);">Not lost - working for you</p>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon" style="background:var(--pos-bg);"><i class="fas fa-chart-line" style="color:var(--pos);"></i></div>
-                        <p class="text-xs mb-1" style="color:var(--text-muted);">Total Profit</p>
-                        <p class="title-font text-xl" style="color:var(--pos);">${{ user.total_profit|floatformat:2 }}</p>
+                        <p class="text-xs mt-1" style="color:var(--text-muted);">Includes trading profit</p>
                     </div>
                     <div class="stat-card">
                         <div class="stat-icon" style="background:var(--tint);"><i class="fas fa-gift" style="color:var(--text-main);"></i></div>

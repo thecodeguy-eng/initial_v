@@ -678,3 +678,79 @@ class TradingBotsBackTests(TestCase):
         admin = make_user('boss', 'boss@example.com', is_staff=True, is_superuser=True)
         self.client.force_login(admin)
         self.assertEqual(self.client.get(reverse('admin_bot_plans_list')).status_code, 200)
+
+
+class TradingBalanceTests(TestCase):
+    def setUp(self):
+        self.user = make_user(account_balance=Decimal('50'), total_deposit=Decimal('300'))
+        self.admin = make_user('boss', 'boss@example.com', is_staff=True, is_superuser=True)
+        self.trader = CopyTrader.objects.create(
+            name='Ada Trader', country='X', country_flag='x', rating=Decimal('4.5'), followers_count=3,
+            profit_percentage_per_day=Decimal('1'), roi=Decimal('10'), commission_percentage=Decimal('10'))
+        self.sub = CopyTradingSubscription.objects.create(
+            user=self.user, trader=self.trader, amount_invested=Decimal('200'),
+            commission_paid=Decimal('20'), is_active=True)
+
+    def _log(self, profit='0', loss='0', commission='0'):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('admin_trade_history_create'), {
+            'user_id': self.user.id, 'instrument': 'BTC/USD',
+            'profit_amount': profit, 'loss_amount': loss, 'commission': commission})
+        self.user.refresh_from_db(); self.sub.refresh_from_db()
+
+    def test_logged_profit_goes_to_trading_balance_not_account_balance(self):
+        self._log(profit='30', commission='5')
+        self.assertEqual(self.sub.total_earned, Decimal('25'))
+        self.assertEqual(self.sub.trading_balance, Decimal('225'))
+        self.assertEqual(self.user.account_balance, Decimal('50'))
+
+    def test_without_a_copy_trade_profit_goes_to_account_balance(self):
+        CopyTradingSubscription.objects.filter(pk=self.sub.pk).update(is_active=False)
+        self._log(profit='30')
+        self.assertEqual(self.user.account_balance, Decimal('80'))
+
+    def test_loss_cannot_push_trading_balance_below_zero(self):
+        self._log(loss='500')
+        self.assertEqual(self.sub.trading_balance, Decimal('0'))
+
+    def test_profit_is_split_across_copy_trades_by_size(self):
+        other = CopyTrader.objects.create(
+            name='Bo', country='X', country_flag='x', rating=Decimal('4'), profit_percentage_per_day=Decimal('1'),
+            roi=Decimal('10'), commission_percentage=Decimal('10'))
+        sub2 = CopyTradingSubscription.objects.create(
+            user=self.user, trader=other, amount_invested=Decimal('100'), commission_paid=Decimal('10'), is_active=True)
+        self._log(profit='30')
+        sub2.refresh_from_db()
+        self.assertEqual(self.sub.total_earned, Decimal('20'))
+        self.assertEqual(sub2.total_earned, Decimal('10'))
+
+    def test_deleting_the_entry_takes_it_back_out(self):
+        from .models import TradeHistory
+        self._log(profit='30')
+        entry = TradeHistory.objects.get()
+        self.client.post(reverse('admin_trade_history_delete', args=[entry.id]))
+        self.user.refresh_from_db(); self.sub.refresh_from_db()
+        self.assertEqual(self.sub.total_earned, Decimal('0'))
+        self.assertEqual(self.user.account_balance, Decimal('50'))
+        self.assertEqual(self.user.total_profit, Decimal('0'))
+
+    @patch('platform_app.views.send_admin_payment_pending_email')
+    def test_cancelling_moves_the_whole_trading_balance_to_account_balance(self, _mail):
+        self._log(profit='40')
+        self.client.force_login(self.user)
+        self.client.post(reverse('request_cancellation', args=['copy-trade', self.sub.id]))
+        req = CancellationRequest.objects.get()
+        self.assertEqual(req.amount, Decimal('240'))
+        self.client.force_login(self.admin)
+        self.client.post(reverse('admin_cancellation_action', args=[req.id]), {'action': 'approve'})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.account_balance, Decimal('290'))  # 50 + 200 + 40
+
+    def test_dashboard_shows_trading_balance_and_no_total_profit(self):
+        self._log(profit='40')
+        self.client.force_login(self.user)
+        page = self.client.get(reverse('dashboard')).content.decode()
+        self.assertIn('Trading Balance', page)
+        self.assertIn('$240.00', page)
+        self.assertNotIn('Total Profit', page)
+        self.assertNotIn('In Copy Trading', page)

@@ -25,7 +25,8 @@ class Command(BaseCommand):
             
             # Update user account
             user = subscription.user
-            user.account_balance += net_profit
+            # Profit stays in the copy trade (the user's trading balance); it moves to
+            # the account balance when the copy trade is cancelled.
             user.total_profit += net_profit
             user.commission += commission
             user.save()

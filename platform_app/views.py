@@ -582,7 +582,7 @@ def dashboard(request):
     recent_transactions = Transaction.objects.filter(user=user)[:10]
     active_bots = UserBotSubscription.objects.filter(user=user, is_active=True)
     active_copy_trades = CopyTradingSubscription.objects.filter(user=user, is_active=True)
-    copy_trading_balance = sum((sub.amount_invested for sub in active_copy_trades), Decimal('0'))
+    copy_trading_balance = sum((sub.trading_balance for sub in active_copy_trades), Decimal('0'))
 
     context = {
         'user': user,
@@ -657,7 +657,7 @@ def copy_trading(request):
     active_copy_trades = CopyTradingSubscription.objects.filter(
         user=request.user, is_active=True
     ).select_related('trader', 'plan')
-    copy_trading_balance = sum((sub.amount_invested for sub in active_copy_trades), Decimal('0'))
+    copy_trading_balance = sum((sub.trading_balance for sub in active_copy_trades), Decimal('0'))
     # Every trader this account has ever copied (active or not) - one copy per trader, ever.
     copied_trader_ids = set(
         CopyTradingSubscription.objects.filter(user=request.user).values_list('trader_id', flat=True)
@@ -987,7 +987,7 @@ def request_cancellation(request, kind, item_id):
             messages.info(request, f'You already asked to cancel {label}. An admin will review it soon.')
             return redirect(back)
         cancel = CancellationRequest.objects.create(
-            user=request.user, amount=item.amount_invested,
+            user=request.user, amount=item.trading_balance if kind == 'copy-trade' else item.amount_invested,
             reason=request.POST.get('reason', '').strip()[:500], **lookup)
 
     try:
