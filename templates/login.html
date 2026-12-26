@@ -70,7 +70,7 @@
                 </div>
                 <div class="flex items-center justify-between text-sm">
                     <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="w-4 h-4"><span style="color:var(--text-muted);">Remember me</span></label>
-                    <a href="#" style="color:var(--text-muted);text-decoration:underline;text-underline-offset:4px;">Forgot password?</a>
+                    <a href="{% url 'forgot_password' %}" style="color:var(--text-muted);text-decoration:underline;text-underline-offset:4px;">Forgot password?</a>
                 </div>
                 <button type="submit" class="btn-pop w-full" style="padding:.9rem;">Sign in <i class="fas fa-arrow-right" style="font-size:.7rem;"></i></button>
             </form>

@@ -754,3 +754,9 @@ class TradingBalanceTests(TestCase):
         self.assertIn('$240.00', page)
         self.assertNotIn('Total Profit', page)
         self.assertNotIn('In Copy Trading', page)
+
+
+class ForgotPasswordLinkTests(TestCase):
+    def test_login_page_links_to_forgot_password(self):
+        page = self.client.get(reverse('login')).content.decode()
+        self.assertIn('href="%s"' % reverse('forgot_password'), page)
